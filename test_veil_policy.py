@@ -31,8 +31,9 @@ served, refused, retired, malformed = 0, 1, 2, 3
 class_mach, class_unix, class_machdep, class_diagnostic = 1, 2, 3, 4
 class_shift = 24
 unix_exit, unix_write = 1, 4
-# Any address in the guest will do; it only has to be nonzero.
-buffer_address = 0x1_0000_0000
+# The guest reuses RSI after the failed write. A MOV into EDI clears the
+# upper half of RDI, so the first descriptor arrives as 0x00000000ffffffff.
+buffer_address = 0x1_0000_01b8
 
 # Every case the policy distinguishes, with the outcome it must answer.
 # An undefined class is deliberately separate from a declined one: on x86-64
@@ -40,6 +41,8 @@ buffer_address = 0x1_0000_0000
 # bare Linux syscall number, so collapsing the two would hide a misrouted
 # caller behind the same answer as a Mach trap we decline to serve.
 cases = [
+    ("write to the caller's invalid descriptor", (class_unix << class_shift) | unix_write,
+     0xffff_ffff, buffer_address, 10, refused),
     ("write to standard output", (class_unix << class_shift) | unix_write,
      1, buffer_address, 10, served),
     ("exit", (class_unix << class_shift) | unix_exit, 0, 0, 0, served),

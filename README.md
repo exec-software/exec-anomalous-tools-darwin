@@ -2,14 +2,14 @@
 
 This pre-alpha test suite checks Mach-O inspection and Darwin call policy
 for [Anomalous](https://github.com/exec-software/exec-anomalous). Its
-guest test runs one project-built, static x86-64 executable that writes
-ten bytes to standard output and exits with status zero. The separate
-file inspector can read a wider range of images. No Apple code, hardware
-or SDK is required.
+guest test runs one project-built, static x86-64 executable. The program
+checks a failed write, writes ten bytes to standard output, checks the
+result and exits with status zero. The separate file inspector can read a
+wider range of images. No Apple code, hardware or SDK is required.
 
 The parent workspace mounts this repository at `tools/darwin`, the format
 adapter at `crates/macho-adapter` and the Ny service at `vessels/darwin-veil`.
-Use a parent revision that pins both the tools and service at `v1-rc.2`.
+Use a parent revision that pins both the tools and service at `v1-rc.3`.
 The [package guide](package.md) covers standalone source checks.
 
 ## Run the program
@@ -29,18 +29,28 @@ After checking both serial transcripts it prints the captured output once.
 
 ```text
 anomalous
-Darwin x86-64 wrote 10 bytes and exited with status 0 at 96M and 320M
+Darwin x86-64 checked EBADF, wrote 10 bytes and exited with status 0 at 96M and 320M
 ```
 
-The guest starts at `0x100000168` in ring three. It blocks at the first
-SYSCALL while a separate [Ny veil](https://github.com/exec-software/exec-anomalous-vessels-darwin-veil/blob/2511bde05d19f879842ee7d49fa36b2a6dba6259/darwin_veil.ny)
-receives the selector and six argument registers. The kernel copies the
-bytes from the caller's address space, checks the service's reply and
-returns through IRETQ. The second SYSCALL terminates the program. The
-guest reports the bytes in hex after both tasks and their mappings have
-been released. The host checks the exact record sequence and decodes the
-output. The program's exit status is zero. QEMU's debug-exit status on a
-successful run is 33.
+The caller starts at `0x100000168` in ring three. At each SYSCALL it blocks
+while a separate [Ny veil](https://github.com/exec-software/exec-anomalous-vessels-darwin-veil/blob/4669abda77c5ad5e291c6f92a28957077ebfc2cf/darwin_veil.ny)
+receives the selector and six argument registers. The kernel checks each
+write reply before returning to the caller through IRETQ.
+
+1. The caller clears carry and tries `write(-1, message, 10)`. Loading the
+   descriptor into EDI leaves `0xffffffff` in RDI. The caller checks for
+   carry set, positive `EBADF` (9) in RAX and zero in RDX. No bytes are
+   accepted.
+2. The caller reuses the same pointer in RSI, sets carry and tries
+   `write(1, message, 10)`. It checks for carry clear, 10 in RAX and zero
+   in RDX.
+3. Only after all six checks pass does the caller issue `exit(0)`.
+   Any failed check or a return from exit reaches `UD2`.
+
+After releasing both tasks and their mappings, the kernel reports the
+captured bytes in hex. The host requires eight boot records followed by
+`ready`, `refused`, `held`, `write`, `exit` and `passed` in order before
+decoding the output. QEMU's debug-exit status on success is 33.
 
 ```sh
 # Build and inspect the guest image without starting QEMU.
@@ -73,19 +83,18 @@ cargo test --locked -p xtask darwin
 ```
 
 The first two targets run inside `./djinn check`. Inspection needs Python
-3.11 or newer and no Ny SDK. The policy test uses the interpreter and
-checks the freestanding object's imports. It reports a skip if the SDK is
-absent. Building the guest requires the pinned SDK.
+3.11 or newer and GNU binutils. It runs without the Ny SDK. The policy
+test uses the interpreter and checks the freestanding object's imports.
+It reports a skip if the SDK is absent. Building the guest requires the
+pinned SDK.
 
 ## Inspect an image without executing it
 
-`cargo xtask darwin-fixture-build` writes a 403-byte thin x86-64 Mach-O with a
-reserved `__PAGEZERO`, one read-execute `__TEXT` segment, and an
-`LC_UNIXTHREAD` entry naming an address directly. Its only code is two raw BSD
-traps — `write(1, message, 10)` then `exit(0)` — with no library and no dynamic
-linker. The builder admits the image through the same reader the guest uses
-before writing it out, so a builder that cannot satisfy the adapter fails
-immediately.
+`cargo xtask darwin-fixture-build` writes a 450-byte thin x86-64 Mach-O with a
+reserved `__PAGEZERO`, one read-execute `__TEXT` segment and an
+`LC_UNIXTHREAD` entry naming an address directly. Its three raw BSD calls
+need no library or dynamic linker. The builder checks the image with the
+same reader the guest uses before writing the file.
 
 `cargo xtask darwin-image-inspect` reads one image and prints a plan
 showing the segments and their protections, the entry, the bytes to copy,
@@ -101,8 +110,13 @@ cargo xtask darwin-image-inspect "$work/fixture.macho" | python3 -m json.tool
 
 ## Why an independent reader matters
 
-Checking our writer with our own reader proves only that the two agree. When an
-`llvm-readobj` is reachable — on `PATH`, or in the toolchain under
+The inspection test assembles [the reference program](fixture.s) with
+GNU `as` and extracts its text with `objcopy`. Every byte from the Mach-O
+entry through the end of the message must match. This lets the assembler
+check instruction encodings and branch destinations independently of
+the builder. The reference object is never linked into the guest.
+
+When `llvm-readobj` is reachable — on `PATH`, or in the toolchain under
 `ANDROID_NDK_HOME`, which ships one — the test compares every segment's
 address, size, file extent and both protection words against that reader and
 fails on any disagreement. Our report deliberately prints protections as
@@ -161,9 +175,10 @@ is taken and the legacy one is marked as superseded.
 
 ## Refusals
 
-The tests check distinct refusal reasons for an archive without a usable
-slice, a big-endian image, another architecture, a non-Mach-O file and a
-truncated file. The inspector also checks for inconsistent geometry, including
+The tests check distinct refusal reasons for an empty archive, an archive
+nested in a slice, an archive without a usable architecture, a big-endian
+image, another architecture, a non-Mach-O file and a truncated file.
+The inspector also checks for inconsistent geometry, including
 unaligned or out-of-bounds load commands, virtual room smaller than the file
 bytes it must hold, overlapping or out-of-order segments, initial protection
 exceeding maximum protection, and an entry outside every executable segment.
@@ -173,12 +188,13 @@ it.
 
 ## Scope
 
-Only the built-in 403-byte fixture reaches the guest. Files passed to the
-inspector stay on the host. The live run covers a successful write. Host
-tests cover the carry-set reply shape. The guest does not support arbitrary
+Only the built-in 450-byte fixture reaches the guest. Files passed to the
+inspector stay on the host. The live run covers one bad descriptor and
+one successful write. The guest does not support arbitrary
 programs, dyld, shared libraries, Mach IPC, arm64 or macOS applications.
 
-See [ADR 0266](https://github.com/exec-software/exec-anomalous/blob/codex/darwin-split-run/docs/adr/0266-run-a-static-darwin-program-through-a-ny-veil.md)
+See [ADR 0267](https://github.com/exec-software/exec-anomalous/blob/codex/darwin-split-run/docs/adr/0267-check-darwin-bsd-replies-in-the-caller.md)
+for the caller checks, [ADR 0266](https://github.com/exec-software/exec-anomalous/blob/codex/darwin-split-run/docs/adr/0266-run-a-static-darwin-program-through-a-ny-veil.md)
 for the guest boundary, [ADR 0240](https://github.com/exec-software/exec-anomalous/blob/b4f36e3414de239bf24d31ed68b2d8ebd4077b89/docs/adr/0240-implement-restricted-foreign-abis-ourselves.md)
 for the provenance rule, [ADR 0241](https://github.com/exec-software/exec-anomalous/blob/b4f36e3414de239bf24d31ed68b2d8ebd4077b89/docs/adr/0241-admit-a-bounded-thin-mach-o-subset.md)
 for the admitted subset, [the notices](https://github.com/exec-software/exec-anomalous/blob/b4f36e3414de239bf24d31ed68b2d8ebd4077b89/notice.md) for credit and terms,

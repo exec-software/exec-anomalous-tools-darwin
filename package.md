@@ -9,8 +9,10 @@ Run `./setup.sh` in the Anomalous root to fetch the reviewed
 revisions. The root supplies the workspace, toolchain selection and integration
 targets. Follow its prerequisites for the selected target. To try local changes,
 select the tested revision in the mount and run these commands from this
-unit’s directory. The `v1-rc.2` policy check requires the separate terminal
-exit binding in `vessels/darwin-veil` version `v1-rc.2`.
+unit’s directory. Version `v1-rc.3` requires the parent’s 450-byte fixture,
+GNU `as` and `objcopy`, and `vessels/darwin-veil` version `v1-rc.3`.
+The [guest test](README.md#run-the-program) also requires QEMU and the
+pinned Ny SDK.
 
 ```sh
 ../../djinn run -- darwin-image-inspect
