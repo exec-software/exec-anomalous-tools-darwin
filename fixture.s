@@ -10,12 +10,11 @@
     jnc .Lfailed
     cmpq $9, %rax                 # EBADF
     jne .Lfailed
-    testq %rdx, %rdx
+    cmpq $10, %rdx                # The failed call must leave the count intact.
     jne .Lfailed
 
     movl $0x2000004, %eax
-    movl $1, %edi
-    movl $.Llength, %edx
+    movl $1, %edi                 # Reuse RSI and RDX for the successful retry.
     stc
     syscall
     jc .Lfailed

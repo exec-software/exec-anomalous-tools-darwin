@@ -9,7 +9,8 @@ wider range of images. No Apple code, hardware or SDK is required.
 
 The parent workspace mounts this repository at `tools/darwin`, the format
 adapter at `crates/macho-adapter` and the Ny service at `vessels/darwin-veil`.
-Use a parent revision that pins both the tools and service at `v1-rc.3`.
+Use a parent revision that pins the tools at `v1-rc.4` and the service at
+`v1-rc.3`.
 The [package guide](package.md) covers standalone source checks.
 
 ## Run the program
@@ -33,24 +34,26 @@ Darwin x86-64 checked EBADF, wrote 10 bytes and exited with status 0 at 96M and 
 ```
 
 The caller starts at `0x100000168` in ring three. At each SYSCALL it blocks
-while a separate [Ny veil](https://github.com/exec-software/exec-anomalous-vessels-darwin-veil/blob/4669abda77c5ad5e291c6f92a28957077ebfc2cf/darwin_veil.ny)
+while a separate [Ny veil](https://github.com/exec-software/exec-anomalous-vessels-darwin-veil/blob/321999e9ec04a32c478c12a4feb7c7ff2a7a5ba8/darwin_veil.ny)
 receives the selector and six argument registers. The kernel checks each
 write reply before returning to the caller through IRETQ.
 
 1. The caller clears carry and tries `write(-1, message, 10)`. Loading the
    descriptor into EDI leaves `0xffffffff` in RDI. The caller checks for
-   carry set, positive `EBADF` (9) in RAX and zero in RDX. No bytes are
-   accepted.
-2. The caller reuses the same pointer in RSI, sets carry and tries
-   `write(1, message, 10)`. It checks for carry clear, 10 in RAX and zero
-   in RDX.
+   carry set, positive `EBADF` (9) in RAX and the original count (10) in
+   RDX. The kernel preserves RDX on error and accepts no bytes.
+2. Without reloading the pointer in RSI or the count in RDX, the caller
+   sets carry and tries `write(1, message, 10)`. It checks for carry clear,
+   10 in RAX and zero in RDX.
 3. Only after all six checks pass does the caller issue `exit(0)`.
    Any failed check or a return from exit reaches `UD2`.
 
 After releasing both tasks and their mappings, the kernel reports the
 captured bytes in hex. The host requires eight boot records followed by
 `ready`, `refused`, `held`, `write`, `exit` and `passed` in order before
-decoding the output. QEMU's debug-exit status on success is 33.
+decoding the output. The `refused` record reports the preserved `rdx`
+value of 10. The `write` record reports a `secondary` result of zero.
+QEMU's debug-exit status on success is 33.
 
 ```sh
 # Build and inspect the guest image without starting QEMU.
@@ -90,7 +93,7 @@ pinned SDK.
 
 ## Inspect an image without executing it
 
-`cargo xtask darwin-fixture-build` writes a 450-byte thin x86-64 Mach-O with a
+`cargo xtask darwin-fixture-build` writes a 446-byte thin x86-64 Mach-O with a
 reserved `__PAGEZERO`, one read-execute `__TEXT` segment and an
 `LC_UNIXTHREAD` entry naming an address directly. Its three raw BSD calls
 need no library or dynamic linker. The builder checks the image with the
@@ -188,7 +191,7 @@ it.
 
 ## Scope
 
-Only the built-in 450-byte fixture reaches the guest. Files passed to the
+Only the built-in 446-byte fixture reaches the guest. Files passed to the
 inspector stay on the host. The live run covers one bad descriptor and
 one successful write. The guest does not support arbitrary
 programs, dyld, shared libraries, Mach IPC, arm64 or macOS applications.

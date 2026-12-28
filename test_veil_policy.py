@@ -31,9 +31,9 @@ served, refused, retired, malformed = 0, 1, 2, 3
 class_mach, class_unix, class_machdep, class_diagnostic = 1, 2, 3, 4
 class_shift = 24
 unix_exit, unix_write = 1, 4
-# The guest reuses RSI after the failed write. A MOV into EDI clears the
-# upper half of RDI, so the first descriptor arrives as 0x00000000ffffffff.
-buffer_address = 0x1_0000_01b8
+# The guest reuses RSI and RDX after the failed write. A MOV into EDI clears
+# the upper half of RDI, so the first descriptor arrives as 0x00000000ffffffff.
+buffer_address = 0x1_0000_01b4
 
 # Every case the policy distinguishes, with the outcome it must answer.
 # An undefined class is deliberately separate from a declined one: on x86-64

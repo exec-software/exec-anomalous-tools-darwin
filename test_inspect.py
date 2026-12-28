@@ -56,8 +56,8 @@ def inspect(path):
 
 def check_caller(work, image, built, report):
     """Check the hand-encoded code and data against a separate assembly."""
-    require(built['bytes'] == report['bytes'] == len(image) == 450,
-            'expected the 450-byte Darwin caller')
+    require(built['bytes'] == report['bytes'] == len(image) == 446,
+            'expected the 446-byte Darwin caller')
     require(built['entry'] == report['entry']['rip'] == '0x100000168',
             'the entry must point to the first instruction')
     source = Path(__file__).with_name('fixture.s')
