@@ -5,10 +5,12 @@ Darwin Mach-O inspection and policy tests. This unit mounts at `tools/darwin` in
 
 ## Build and test
 
-Run `./setup.sh --components` in the Anomalous root to fetch the reviewed
+Run `./setup.sh` in the Anomalous root to fetch the reviewed
 revisions. The root supplies the workspace, toolchain selection and integration
 targets. Follow its prerequisites for the selected target. To try local changes,
-edit the mounted checkout and run these commands from this unit's directory.
+select the tested revision in the mount and run these commands from this
+unit’s directory. The `v1-rc.2` policy check requires the separate terminal
+exit binding in `vessels/darwin-veil` version `v1-rc.2`.
 
 ```sh
 ../../djinn run -- darwin-image-inspect
