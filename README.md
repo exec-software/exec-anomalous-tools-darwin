@@ -1,6 +1,6 @@
 # Darwin x86-64 checks
 
-Use a Linux x86-64 host with the [Anomalous build prerequisites](../../readme.md)
+Use a Linux x86-64 host with the [Anomalous build prerequisites](https://github.com/exec-software/exec-anomalous/blob/bf6f6efb24af3ba1030d6426e3b54ba278bbeab0/readme.md)
 and Python 3.11 or newer. Run from the repository root. **No Apple software,
 hardware, SDK or binary is needed**, and none is used: the Mach-O image these
 checks read is written by this project.
@@ -124,8 +124,8 @@ arm64 is refused. Current macOS is arm64e and this kernel has one
 architecture, so an x86-64 fixture proves the mechanism on the architecture
 Anomalous already runs. It is not a claim about where macOS is.
 
-See [ADR 0240](../../docs/adr/0240-implement-restricted-foreign-abis-ourselves.md)
-for the provenance rule, [ADR 0241](../../docs/adr/0241-admit-a-bounded-thin-mach-o-subset.md)
-for the admitted subset, [the notices](../../notice.md) for credit and terms,
-and the [adapter log](../../notebook/Development/2026-12-27%20Darwin%20Mach-O%20Adapter%20Log.md)
+See [ADR 0240](https://github.com/exec-software/exec-anomalous/blob/bf6f6efb24af3ba1030d6426e3b54ba278bbeab0/docs/adr/0240-implement-restricted-foreign-abis-ourselves.md)
+for the provenance rule, [ADR 0241](https://github.com/exec-software/exec-anomalous/blob/bf6f6efb24af3ba1030d6426e3b54ba278bbeab0/docs/adr/0241-admit-a-bounded-thin-mach-o-subset.md)
+for the admitted subset, [the notices](https://github.com/exec-software/exec-anomalous/blob/bf6f6efb24af3ba1030d6426e3b54ba278bbeab0/notice.md) for credit and terms,
+and the [adapter log](https://github.com/exec-software/exec-anomalous/blob/bf6f6efb24af3ba1030d6426e3b54ba278bbeab0/notebook/Development/2026-12-27%20Darwin%20Mach-O%20Adapter%20Log.md)
 for the measurements.

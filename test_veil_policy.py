@@ -23,7 +23,7 @@ sys.path.insert(0, str(tools))
 from verify_linux_process import require
 
 root = tools.parent
-veil = root / "vessels/anomalous-darwin-veil/darwin_veil.ny"
+veil = root / "vessels/darwin-veil/darwin_veil.ny"
 
 # The outcomes the policy answers, matching the constants in the Ny source.
 served, refused, retired, malformed = 0, 1, 2, 3

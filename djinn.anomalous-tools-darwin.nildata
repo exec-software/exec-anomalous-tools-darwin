@@ -1,0 +1,29 @@
+nildata 1
+object
+  schema is "djinn.project.v1"
+  name is "anomalous-tools-darwin"
+  version is "v1-rc.1"
+  build is an object
+    driver is "project-unit"
+    licenseFile is "license"
+    versionFile is "version"
+    packageFiles is an array
+      item is "README.md"
+      item is "package.md"
+      item is "test_inspect.py"
+      item is "test_veil_policy.py"
+    end array
+    command is an array
+      item is "../../djinn"
+      item is "run"
+      item is "--"
+      item is "darwin-image-inspect"
+    end array
+    test is an array
+      item is "../../djinn"
+      item is "run"
+      item is "--"
+      item is "darwin-veil-policy"
+    end array
+  end object
+end object
