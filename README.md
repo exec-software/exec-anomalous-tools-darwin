@@ -9,7 +9,7 @@ wider range of images. No Apple code, hardware or SDK is required.
 
 The parent workspace mounts this repository at `tools/darwin`, the format
 adapter at `crates/macho-adapter` and the Ny service at `vessels/darwin-veil`.
-Use a parent revision that pins the tools at `v1-rc.4` and the service at
+Use a parent revision that pins the tools at `v5` and the service at
 `v1-rc.3`.
 The [package guide](package.md) covers standalone source checks.
 
