@@ -2,7 +2,7 @@ nildata 1
 object
   schema is "djinn.project.v1"
   name is "anomalous-tools-darwin"
-  version is "v1-rc.1"
+  version is "v1-rc.4"
   build is an object
     driver is "project-unit"
     licenseFile is "license"
@@ -10,6 +10,7 @@ object
     packageFiles is an array
       item is "README.md"
       item is "package.md"
+      item is "fixture.s"
       item is "test_inspect.py"
       item is "test_veil_policy.py"
     end array

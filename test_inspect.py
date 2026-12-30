@@ -27,10 +27,13 @@ def xtask(*arguments, reject=False):
     result = subprocess.run(['cargo', 'xtask', *arguments],
                             cwd=root, capture_output=True, text=True)
     if reject:
-        require(result.returncode == 1 and 'xtask: ' in result.stderr and
-                'owns the shared build artifacts' not in result.stderr,
+        # Cargo echoes filenames, including the expected refusal name.
+        # Match only the diagnostic produced by the inspector.
+        errors = [line for line in result.stderr.splitlines() if line.startswith('xtask: ')]
+        require(result.returncode == 1 and len(errors) == 1 and
+                'owns the shared build artifacts' not in errors[0],
                 f'expected a rejection for {arguments}: {result.stderr}')
-        return result.stderr
+        return errors[0]
     require(result.returncode == 0, result.stderr)
     return json.loads(result.stdout)
 
@@ -49,6 +52,21 @@ def inspect(path):
             report['executed'] is False and report['admitted'] is False,
             'inert Darwin image report')
     return report
+
+
+def check_caller(work, image, built, report):
+    """Check the hand-encoded code and data against a separate assembly."""
+    require(built['bytes'] == report['bytes'] == len(image) == 446,
+            'expected the 446-byte Darwin caller')
+    require(built['entry'] == report['entry']['rip'] == '0x100000168',
+            'the entry must point to the first instruction')
+    source = Path(__file__).with_name('fixture.s')
+    obj, reference = work / 'fixture.o', work / 'fixture.bin'
+    subprocess.run(['as', '--64', '--fatal-warnings', source, '-o', obj], check=True)
+    subprocess.run(['objcopy', '-O', 'binary', '-j', '.text', obj, reference], check=True)
+    # __TEXT starts at file offset zero, above the 4 GiB reservation.
+    require(image[0x168:] == reference.read_bytes(),
+            'Darwin caller differs from the assembled BSD reply checks')
 
 
 def find_readobj():
@@ -157,8 +175,10 @@ def check_identity(work, static_report):
 def check_refusals(work, image):
     """Each refusal is named, so each must be provoked separately."""
     cases = {
-        # 0xcafebabe little-endian: a universal archive.
-        'fat_binary': bytes.fromhex('bebafeca') + image[4:],
+        # A top-level archive must have at least one slice. A selected
+        # x86-64 slice must be a thin image, never another archive.
+        'slice_count': universal([]),
+        'fat_binary': universal([(0x01000007, universal([(0x01000007, image)]))]),
         # 0xfeedfacf written big-endian, which is what a big-endian image is.
         'byte_order': bytes.fromhex('feedfacf') + image[4:],
         'cpu_type': image[:4] + (0x0100000c).to_bytes(4, 'little') + image[8:],
@@ -169,7 +189,8 @@ def check_refusals(work, image):
         path = work / f'reject-{name}'
         path.write_bytes(bytes_)
         message = xtask('darwin-image-inspect', str(path), reject=True)
-        require(name in message, f'expected {name} in: {message.strip()}')
+        reason = message.partition(' rejected: ')[2].partition('(')[0]
+        require(reason == name, f'expected {name} in: {message}')
 
 
 def universal(slices, wide=False):
@@ -262,6 +283,7 @@ def main():
         xtask('darwin-fixture-build', str(image_path), reject=True)
 
         image = image_path.read_bytes()
+        check_caller(work, image, built, report)
         require(report['universal'] is None, 'a thin image has no container')
         architectures = check_universal(work, image, readobj)
         check_identity(work, report)
